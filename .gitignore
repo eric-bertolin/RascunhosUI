@@ -3,3 +3,9 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 *.log
+
+# Configuração local do Claude Code (não faz parte do app)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.mcp.json
