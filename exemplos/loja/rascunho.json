@@ -1,0 +1,440 @@
+{
+ "version": 1,
+ "name": "Loja Exemplo",
+ "format": "desktop",
+ "description": "Controle de produtos e vendas de uma loja pequena.\nUsado por uma pessoa só.",
+ "instructions": "Preferência por algo leve, que rode sem internet.",
+ "startScreenId": "login",
+ "screens": [
+  {
+   "name": "Login",
+   "description": "Primeira tela ao abrir",
+   "components": [
+    {
+     "type": "panel",
+     "x": 440,
+     "y": 160,
+     "w": 400,
+     "h": 480,
+     "description": "Caixa central de login"
+    },
+    {
+     "type": "title",
+     "x": 480,
+     "y": 192,
+     "w": 320,
+     "h": 48,
+     "text": "Loja Exemplo"
+    },
+    {
+     "type": "input",
+     "x": 480,
+     "y": 264,
+     "w": 320,
+     "h": 64,
+     "text": "E-mail",
+     "description": "Aceita só e-mail válido"
+    },
+    {
+     "type": "password",
+     "x": 480,
+     "y": 344,
+     "w": 320,
+     "h": 64
+    },
+    {
+     "type": "toggle",
+     "x": 480,
+     "y": 424,
+     "w": 240,
+     "h": 32,
+     "text": "Manter conectado",
+     "description": "Guarda a sessão por 30 dias",
+     "checked": true
+    },
+    {
+     "type": "button",
+     "x": 480,
+     "y": 480,
+     "w": 320,
+     "h": 48,
+     "text": "Entrar",
+     "color": "blue",
+     "actions": [
+      {
+       "kind": "goto",
+       "target": "produtos",
+       "condition": "o login der certo"
+      },
+      {
+       "kind": "open",
+       "target": "erro_de_login",
+       "condition": "a senha estiver errada"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "x": 480,
+     "y": 552,
+     "w": 200,
+     "h": 24,
+     "text": "Criar conta",
+     "actions": [
+      {
+       "kind": "custom",
+       "description": "Abre o cadastro no navegador"
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "x": 40,
+     "y": 40,
+     "w": 240,
+     "h": 120,
+     "text": "O login não é obrigatório na primeira versão.\nPode ficar para depois."
+    }
+   ]
+  },
+  {
+   "name": "Produtos",
+   "description": "Tela principal, com o estoque",
+   "components": [
+    {
+     "type": "menu",
+     "x": 0,
+     "y": 0,
+     "w": 220,
+     "h": 800,
+     "description": "Navegação fixa em todas as telas internas",
+     "options": [
+      {
+       "id": "p",
+       "text": "Produtos"
+      },
+      {
+       "id": "r",
+       "text": "Relatórios"
+      },
+      {
+       "id": "s",
+       "text": "Sair"
+      }
+     ],
+     "actions": [
+      {
+       "kind": "goto",
+       "target": "relatorios",
+       "condition": "",
+       "item": "r"
+      },
+      {
+       "kind": "goto",
+       "target": "login",
+       "condition": "",
+       "item": "s"
+      }
+     ]
+    },
+    {
+     "type": "title",
+     "x": 252,
+     "y": 24,
+     "w": 300,
+     "h": 40,
+     "text": "Produtos"
+    },
+    {
+     "type": "search",
+     "x": 840,
+     "y": 24,
+     "w": 260,
+     "h": 40,
+     "description": "Filtra a tabela enquanto digita"
+    },
+    {
+     "type": "iconButton",
+     "x": 1120,
+     "y": 24,
+     "w": 40,
+     "h": 40,
+     "icon": "filter",
+     "description": "Mostra os filtros avançados"
+    },
+    {
+     "type": "button",
+     "x": 1176,
+     "y": 24,
+     "w": 80,
+     "h": 40,
+     "text": "Novo",
+     "color": "green"
+    },
+    {
+     "type": "tabs",
+     "x": 252,
+     "y": 88,
+     "w": 1004,
+     "h": 680,
+     "options": [
+      "Ativos",
+      "Arquivados"
+     ],
+     "description": "Separa os produtos pelo estado"
+    },
+    {
+     "type": "table",
+     "x": 276,
+     "y": 144,
+     "w": 956,
+     "h": 360,
+     "options": [
+      "Produto",
+      "Preço",
+      "Estoque",
+      "Categoria"
+     ],
+     "description": "Um produto por linha; clicar edita"
+    },
+    {
+     "type": "slider",
+     "x": 276,
+     "y": 528,
+     "w": 240,
+     "h": 56,
+     "text": "Preço máximo",
+     "value": 70,
+     "description": "Limita a tabela pelo preço"
+    },
+    {
+     "type": "select",
+     "x": 548,
+     "y": 520,
+     "w": 220,
+     "h": 64,
+     "text": "Categoria",
+     "options": [
+      "Todas",
+      "Roupas",
+      "Livros"
+     ],
+     "description": "Filtra por categoria"
+    },
+    {
+     "type": "radio",
+     "x": 800,
+     "y": 520,
+     "w": 200,
+     "h": 96,
+     "options": [
+      "Mais novos",
+      "Mais vendidos",
+      "Menor preço"
+     ],
+     "description": "Ordenação"
+    },
+    {
+     "type": "checkbox",
+     "x": 1030,
+     "y": 528,
+     "w": 200,
+     "h": 24,
+     "text": "Só com estoque",
+     "description": "Esconde os esgotados"
+    },
+    {
+     "type": "badge",
+     "x": 570,
+     "y": 32,
+     "w": 90,
+     "h": 24,
+     "text": "42 itens",
+     "color": "orange",
+     "description": "Total de produtos"
+    }
+   ]
+  },
+  {
+   "name": "Relatórios",
+   "description": "Resumo das vendas",
+   "components": [
+    {
+     "type": "title",
+     "x": 32,
+     "y": 24,
+     "w": 300,
+     "h": 40,
+     "text": "Relatórios"
+    },
+    {
+     "type": "button",
+     "x": 1120,
+     "y": 24,
+     "w": 128,
+     "h": 40,
+     "text": "Voltar",
+     "actions": [
+      {
+       "kind": "back"
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "x": 32,
+     "y": 96,
+     "w": 300,
+     "h": 140,
+     "text": "Vendas do mês",
+     "description": "Total em reais"
+    },
+    {
+     "type": "icon",
+     "x": 270,
+     "y": 116,
+     "w": 40,
+     "h": 40,
+     "icon": "cart"
+    },
+    {
+     "type": "progress",
+     "x": 56,
+     "y": 176,
+     "w": 250,
+     "h": 40,
+     "text": "Meta",
+     "value": 60,
+     "description": "Quanto falta para a meta"
+    },
+    {
+     "type": "chart",
+     "x": 360,
+     "y": 96,
+     "w": 520,
+     "h": 300,
+     "text": "Vendas por dia",
+     "color": "purple",
+     "description": "Últimos 30 dias"
+    },
+    {
+     "type": "list",
+     "x": 908,
+     "y": 96,
+     "w": 340,
+     "h": 300,
+     "text": "Mais vendidos",
+     "options": [
+      "Camiseta",
+      "Caneca",
+      "Livro"
+     ],
+     "description": "Os 10 primeiros"
+    },
+    {
+     "type": "date",
+     "x": 32,
+     "y": 264,
+     "w": 176,
+     "h": 64,
+     "text": "Desde",
+     "description": "Início do período"
+    },
+    {
+     "type": "number",
+     "x": 224,
+     "y": 264,
+     "w": 108,
+     "h": 64,
+     "text": "Top",
+     "description": "Quantos listar"
+    },
+    {
+     "type": "divider",
+     "x": 32,
+     "y": 424,
+     "w": 1216,
+     "h": 8
+    },
+    {
+     "type": "text",
+     "x": 32,
+     "y": 448,
+     "w": 400,
+     "h": 48,
+     "text": "Observações sobre o período"
+    },
+    {
+     "type": "textarea",
+     "x": 32,
+     "y": 504,
+     "w": 400,
+     "h": 200,
+     "text": "Comentário",
+     "description": "Salvo junto com o relatório"
+    },
+    {
+     "type": "file",
+     "x": 464,
+     "y": 504,
+     "w": 360,
+     "h": 200,
+     "description": "Importa vendas de um CSV"
+    },
+    {
+     "type": "image",
+     "x": 856,
+     "y": 504,
+     "w": 180,
+     "h": 200,
+     "text": "Logo",
+     "description": "Aparece no PDF"
+    },
+    {
+     "type": "generic",
+     "x": 1060,
+     "y": 504,
+     "w": 188,
+     "h": 200,
+     "description": "Mapa de calor por região"
+    }
+   ]
+  },
+  {
+   "kind": "window",
+   "name": "Erro de login",
+   "description": "Aparece por cima do login",
+   "components": [
+    {
+     "type": "title",
+     "x": 32,
+     "y": 32,
+     "w": 400,
+     "h": 40,
+     "text": "Não foi possível entrar"
+    },
+    {
+     "type": "text",
+     "x": 32,
+     "y": 96,
+     "w": 480,
+     "h": 64,
+     "text": "E-mail ou senha incorretos."
+    },
+    {
+     "type": "button",
+     "x": 376,
+     "y": 320,
+     "w": 152,
+     "h": 48,
+     "text": "Tentar de novo",
+     "actions": [
+      {
+       "kind": "close"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
