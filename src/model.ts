@@ -53,6 +53,8 @@ export interface Project {
   assets: ProjectImage[];
   /** antes de começar, a IA deve tirar dúvidas / sugerir melhorias, e só programar com aprovação */
   askQuestions: boolean; askSuggestions: boolean;
+  /** rascunho rápido: uma tela só, sem fluxo */
+  quick?: true;
 }
 
 type Two = [string, string];
@@ -199,6 +201,10 @@ export function makeProject(name: string, format: Format, description: string, l
   return { version: 1, name, format, description, instructions: '', startScreenId: s.id, screens: [s], style: newStyle(font), inspirations: [], assets: [], askQuestions: false, askSuggestions: false };
 }
 
+export const makeQuick = (lang: Lang, font = ''): Project => {
+  const p = makeProject(lang === 'pt' ? 'Rascunho rápido' : 'Quick draft', 'desktop', '', lang, font);
+  return { ...p, quick: true, screens: [{ ...p.screens[0], name: lang === 'pt' ? 'Tela' : 'Screen', slug: lang === 'pt' ? 'tela' : 'screen' }] };
+};
 export interface Rect { x: number; y: number; w: number; h: number }
 export const inside = (a: Rect, b: Rect) => a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.w <= b.x + b.w + 1 && a.y + a.h <= b.y + b.h + 1;
 /** Menor recipiente desenhado atrás do componente que o contém por inteiro. */
@@ -261,7 +267,7 @@ export function normalizeProject(raw: any, lang: Lang): Project {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.screens)) throw new Error('INVALID');
   if (typeof raw.version === 'number' && raw.version > 1) throw new Error('VERSION');
   const format: Format = ['desktop', 'web', 'mobile'].includes(raw.format) ? raw.format : 'desktop';
-  const p: Project = { version: 1, name: str(raw.name, 'Projeto'), format, description: str(raw.description), instructions: str(raw.instructions), startScreenId: '', screens: [], style: normalizeStyle(raw.style), inspirations: [], assets: [], askQuestions: raw.askQuestions === true, askSuggestions: raw.askSuggestions === true };
+  const p: Project = { version: 1, name: str(raw.name, 'Projeto'), format, description: str(raw.description), instructions: str(raw.instructions), startScreenId: '', screens: [], style: normalizeStyle(raw.style), inspirations: [], assets: [], askQuestions: raw.askQuestions === true, askSuggestions: raw.askSuggestions === true, ...(raw.quick === true && raw.screens.length < 2 ? { quick: true as const } : {}) };
   const ids = new Set<string>();
   const newId = (v: unknown) => { let id = str(v) || uid(); while (ids.has(id)) id = uid(); ids.add(id); return id; };
   for (const r of arr(raw.screens)) {

@@ -1,6 +1,6 @@
 [package]
 name = "rascunhosui"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 
 [build-dependencies]
@@ -12,6 +12,7 @@ tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Shell"] }
 
 [profile.release]
 lto = true

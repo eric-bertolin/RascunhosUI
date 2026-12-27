@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, BringToFront, Copy, Flag, Group, Plus, SendToBack, Trash2, Ungroup, X } from 'lucide-react';
+import { QuickFormat } from './Dialogs';
 import { ICONS } from './icons';
 import { lang, t, type Key } from './i18n';
 import { COLORS, DEFS, L, uid, type Action, type ActionKind, type Comp } from './model';
@@ -51,11 +52,12 @@ function ScreenPanel() {
     <h2>{t(s.kind)}</h2>
     <label><span>{t('name')}</span><input id="f-text" value={s.name} onChange={(e) => renameScreen(s.id, e.target.value)} /><code>{s.slug}</code></label>
     <label><span>{t('description')}</span><textarea id="f-desc" rows={7} value={s.description} placeholder={t('descHint')} onChange={(e) => editScreen(s.id, (x) => ({ ...x, description: e.target.value }), `${s.id}.desc`)} /></label>
+    {p.quick && <QuickFormat />}
     <div className="nums"><Num label={t('width')} min={100} value={s.width} onCommit={(width) => editScreen(s.id, (x) => ({ ...x, width }))} /><Num label={t('height')} min={100} value={s.height} onCommit={(height) => editScreen(s.id, (x) => ({ ...x, height }))} /></div>
     <div className="tools">
       {s.kind === 'screen' && s.id !== p.startScreenId && <button title={t('makeStart')} onClick={() => edit((q) => ({ ...q, startScreenId: s.id }))}><Flag size={16} /></button>}
-      <button title={t('duplicate')} onClick={() => duplicateScreen(s.id)}><Copy size={16} /></button>
-      <button className="danger" title={t('delete')} disabled={p.screens.length < 2} onClick={() => deleteScreen(s.id)}><Trash2 size={16} /></button>
+      {!p.quick && <><button title={t('duplicate')} onClick={() => duplicateScreen(s.id)}><Copy size={16} /></button>
+      <button className="danger" title={t('delete')} disabled={p.screens.length < 2} onClick={() => deleteScreen(s.id)}><Trash2 size={16} /></button></>}
     </div>
   </aside>;
 }
@@ -91,7 +93,7 @@ function Actions({ c }: { c: Comp }) {
   const p = useStore((s) => s.project)!;
   const put = (actions: Action[], key?: string) => patchComp(c.id, { actions }, key);
   const patch = (a: Action, x: Partial<Action>, key?: string) => put(c.actions.map((o) => (o.id === a.id ? { ...o, ...x } : o)), key && a.id + key);
-  const kinds: [ActionKind, Key][] = [['goto', 'goto'], ['open', 'open'], ['close', 'closeWin'], ['back', 'back'], ['custom', 'custom']];
+  const kinds: [ActionKind, Key][] = [['goto', 'goto'], ['open', 'open'], ['close', 'closeWin'], ['back', 'back'], ['custom', 'custom']].filter(([k]) => !p.quick || k === 'custom') as [ActionKind, Key][];
   const perItem = ['tabs', 'menu', 'list', 'radio', 'select'].includes(c.type);
   return <div className="field"><span>{t('actions')}</span>
     {c.actions.map((a) => { const kind = a.kind === 'open' ? 'window' : 'screen'; return (
@@ -104,6 +106,6 @@ function Actions({ c }: { c: Comp }) {
         {a.kind === 'custom' && <textarea rows={2} placeholder={t('whatHappens')} value={a.description} onChange={(e) => patch(a, { description: e.target.value }, 'desc')} />}
         <input aria-label={t('condition')} title={t('condition')} placeholder={`${t('condition')} ${t('conditionHint')}`} value={a.condition} onChange={(e) => patch(a, { condition: e.target.value }, 'cond')} />
       </div>); })}
-    <button className="add" onClick={() => put([...c.actions, { id: uid(), kind: 'goto', condition: '', description: '' }])}><Plus size={14} />{t('addAction')}</button>
+    <button className="add" onClick={() => put([...c.actions, { id: uid(), kind: p.quick ? 'custom' : 'goto', condition: '', description: '' }])}><Plus size={14} />{t('addAction')}</button>
   </div>;
 }

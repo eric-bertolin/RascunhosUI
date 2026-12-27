@@ -120,23 +120,8 @@ function beforeStart(p: Project, lang: Lang): string[] {
     '**Não comece o projeto ainda.** Não escreva código nem crie arquivos até o escopo estar totalmente esclarecido e o autor dar a aprovação final. Responder às perguntas não conta como aprovação: ela precisa ser explícita.',
     '**Do not start the project yet.** Do not write code or create files until the scope is fully clarified and the author gives final approval. Answering the questions does not count as approval: it must be explicit.'), '', ...steps.map((s, n) => `${n + 1}. ${s}`)];
 }
-export function buildPrompt(p: Project, lang: Lang, images = true, fonts: { file: string; family: string }[] = []): string {
-  const pt = lang === 'pt', i = L(lang), T = (a: string, b: string) => (pt ? a : b);
-  const o: string[] = [];
-  const fmt = { desktop: 'desktop', web: 'web', mobile: T('celular', 'mobile') }[p.format];
-  const start = find(p, p.startScreenId);
-  o.push(`# ${T('Rascunho de interface', 'Interface draft')}: ${p.name}`, '');
-  o.push(T(
-    'Este documento descreve um rascunho de baixa fidelidade feito pelo autor do programa. Use-o como especificação de organização, função e navegação; a aparência está na seção Estilo visual. Textos dentro dos componentes podem ser só exemplos; o que vale é a **Função**. Cada componente tem um nome único (`tela.componente`): use esses nomes ao conversar com o autor.',
-    'This document describes a low-fidelity draft made by the author of the program. Use it as a specification of organization, purpose and navigation; the appearance is in the Visual style section. Text inside components may be sample content; the **Purpose** is what counts. Every component has a unique name (`screen.component`): use those names when talking to the author.'));
-  if (images) o.push('', T('Os números entre colchetes, como [3], são os mesmos das imagens.', 'Numbers in brackets, such as [3], match the ones in the images.'));
-  o.push(...beforeStart(p, lang));
-  o.push('', `## ${T('Visão geral', 'Overview')}`, '', `- **${T('Formato', 'Format')}:** ${fmt}`, `- **${T('Tela inicial', 'Start screen')}:** ${start ? `${start.name} (\`${start.slug}\`)` : '?'}`);
-  if (p.description.trim()) o.push('', p.description.trim());
-  if (p.instructions.trim()) o.push('', `## ${T('Instruções técnicas do autor', "Author's technical instructions")}`, '', p.instructions.trim());
-
-  o.push(...styleSection(p, lang, images, fonts));
-
+function flowSection(p: Project, lang: Lang): string[] {
+  const T = (a: string, b: string) => (lang === 'pt' ? a : b), o: string[] = [];
   o.push('', `## ${T('Fluxo de navegação', 'Navigation flow')}`, '', '```mermaid', 'flowchart LR');
   const id = (s: Screen) => `s${p.screens.indexOf(s) + 1}`;
   for (const s of p.screens) o.push(s.kind === 'window' ? `  ${id(s)}(["${mermaid(s.name)}"])` : `  ${id(s)}["${mermaid(s.name)}"]`);
@@ -147,10 +132,29 @@ export function buildPrompt(p: Project, lang: Lang, images = true, fonts: { file
     o.push(`  ${id(s)} ${a.kind === 'open' ? '-.->' : '-->'}|"${label}"| ${id(t)}`);
   }
   o.push('```', '', T('Linha cheia: troca de tela. Linha tracejada: abre janela por cima da tela atual.', 'Solid line: changes screen. Dashed line: opens a window on top of the current screen.'));
+  return o;
+}
+export function buildPrompt(p: Project, lang: Lang, images = true, fonts: { file: string; family: string }[] = []): string {
+  const pt = lang === 'pt', i = L(lang), T = (a: string, b: string) => (pt ? a : b);
+  const o: string[] = [];
+  const fmt = { desktop: 'desktop', web: 'web', mobile: T('celular', 'mobile') }[p.format];
+  const start = find(p, p.startScreenId);
+  o.push(`# ${p.quick ? T('Rascunho de tela', 'Screen draft') : T('Rascunho de interface', 'Interface draft')}: ${p.quick ? start?.name : p.name}`, '');
+  o.push(T(
+    'Este documento descreve um rascunho de baixa fidelidade feito pelo autor do programa. Use-o como especificação de organização, função e navegação; a aparência está na seção Estilo visual. Textos dentro dos componentes podem ser só exemplos; o que vale é a **Função**. Cada componente tem um nome único (`tela.componente`): use esses nomes ao conversar com o autor.',
+    'This document describes a low-fidelity draft made by the author of the program. Use it as a specification of organization, purpose and navigation; the appearance is in the Visual style section. Text inside components may be sample content; the **Purpose** is what counts. Every component has a unique name (`screen.component`): use those names when talking to the author.'));
+  if (images) o.push('', T('Os números entre colchetes, como [3], são os mesmos das imagens.', 'Numbers in brackets, such as [3], match the ones in the images.'));
+  o.push(...beforeStart(p, lang));
+  o.push('', `## ${T('Visão geral', 'Overview')}`, '', `- **${T('Formato', 'Format')}:** ${fmt}`, p.quick ? `- **${T('Alcance', 'Scope')}:** ${T('uma única tela. O resto do programa não está descrito aqui; não o suponha nem o crie sem perguntar.', 'a single screen. The rest of the program is not described here; do not guess it or create it without asking.')}` : `- **${T('Tela inicial', 'Start screen')}:** ${start ? `${start.name} (\`${start.slug}\`)` : '?'}`);
+  if (p.description.trim()) o.push('', p.description.trim());
+  if (p.instructions.trim()) o.push('', `## ${T('Instruções técnicas do autor', "Author's technical instructions")}`, '', p.instructions.trim());
 
-  o.push('', `## ${T('Telas', 'Screens')}`);
+  o.push(...styleSection(p, lang, images, fonts));
+
+  if (!p.quick) o.push(...flowSection(p, lang));
+  o.push('', `## ${p.quick ? T('Tela', 'Screen') : T('Telas', 'Screens')}`);
   p.screens.forEach((s, n) => {
-    const tags = [s.kind === 'window' ? T('janela sobreposta', 'overlay window') : '', s.id === p.startScreenId ? T('tela inicial', 'start screen') : ''].filter(Boolean);
+    const tags = [s.kind === 'window' ? T('janela sobreposta', 'overlay window') : '', s.id === p.startScreenId && !p.quick ? T('tela inicial', 'start screen') : ''].filter(Boolean);
     o.push('', `### ${n + 1}. ${s.name} (\`${s.slug}\`)${tags.length ? ` — ${tags.join(', ')}` : ''}`, '');
     if (images) o.push(`![${s.name}](telas/${s.slug}.png)`, '');
     o.push(`**${T('Função', 'Purpose')}:** ${s.description.trim() || T('_não descrita_', '_not described_')}`, '');

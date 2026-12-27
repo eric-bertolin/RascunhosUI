@@ -146,19 +146,19 @@ export function Editor() {
   return (
     <div className="editor">
       <aside className="left">
-        <section>
+        {!project.quick && <section>
           <h3>{t('screens')}<span><button title={t('addScreen')} onClick={() => addScreen('screen')}><Plus size={15} /></button><button title={t('addWindow')} onClick={() => addScreen('window')}><AppWindow size={15} /></button></span></h3>
           <div className="screens">{project.screens.map((s) => (
             <button key={s.id} className={'item' + (s.id === screen.id ? ' on' : '')} onClick={() => showScreen(s.id)}>
               {s.kind === 'window' ? <AppWindow size={14} /> : <Monitor size={14} />}<span>{s.name}</span>{s.id === project.startScreenId && <em title={t('startScreen')}>●</em>}
             </button>))}</div>
-        </section>
+        </section>}
         <section className="palette">
           {(Object.keys(GROUPS) as (keyof typeof GROUPS)[]).map((g) => (
             <div key={g}><h3>{GROUPS[g][i]}</h3><div className="tiles">
               {TYPES.filter((k) => DEFS[k].group === g).map((k) => { const Ico = TYPE_ICONS[k]; return (
                 <button key={k} data-type={k} onPointerDown={(e) => startAdd(e, k)} onClick={(e) => { if (e.detail === 0) addComp(k, 40, 40); }}><Ico size={16} />{DEFS[k].label[i]}</button>); })}
-              {g === 'structure' && <button onClick={() => addScreen('window')}><AppWindow size={16} />{t('windowItem')}</button>}
+              {g === 'structure' && !project.quick && <button onClick={() => addScreen('window')}><AppWindow size={16} />{t('windowItem')}</button>}
             </div></div>))}
         </section>
       </aside>

@@ -18,6 +18,10 @@ Roda no Windows, localmente e sem internet, com interface em português e inglê
 
 ## Como usar
 
+Só quer explicar uma tela? Use **Rascunho rápido**: ele abre direto no editor, sem criar projeto. O último fica guardado, e dá para transformá-lo em projeto depois.
+
+Para um app inteiro:
+
 1. **Projeto novo**: dê um nome, escolha o formato e diga o que o programa faz.
 2. **Tela**: arraste componentes da esquerda. Selecione um e **comece a digitar**: o texto vai direto para a descrição dele.
 3. **Ao acionar** (painel direito): ir para uma tela, abrir janela, fechar, voltar ou outra ação. Cada uma aceita uma condição.
@@ -26,6 +30,10 @@ Roda no Windows, localmente e sem internet, com interface em português e inglê
 6. **Montar Prompt** recebe as especificações técnicas, lista o que falta definir e exporta a pasta `export`, com `prompt.md`, uma imagem por tela, as inspirações, as imagens autorais e as fontes importadas em uso.
 
 Antes de exportar, você pode marcar que quer que a IA **tire dúvidas** ou **dê sugestões de melhora**. Com qualquer uma das opções, o prompt manda a IA só começar com o escopo esclarecido e a sua aprovação final.
+
+### Seus projetos
+
+**Carregar projeto** lista os projetos da pasta definida em **Ajustes** (por padrão, `Documentos\RascunhosUI`), com a data da última modificação. Apagar pede confirmação e manda a pasta para a Lixeira do Windows. Para abrir um projeto de outro lugar, como o de `exemplos/loja`, copie a pasta dele para lá.
 
 ### Inspirações
 

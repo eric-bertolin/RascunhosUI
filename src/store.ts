@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { backend } from './backend';
 import { fontStack, loadFont, loadFonts, toBase64, type Font } from './fonts';
 import { errText, setLang, t } from './i18n';
-import { FOLDERS, autoCompName, makeComp, makeProject, makeScreen, normalizeProject, parentOf, slugify, uid, unique, withContents, type Comp, type CompType, type Collection, type Format, type Lang, type Project, type ProjectImage, type Screen } from './model';
+import { FOLDERS, autoCompName, makeComp, makeProject, makeQuick, makeScreen, normalizeProject, parentOf, slugify, uid, unique, withContents, type Comp, type CompType, type Collection, type Format, type Lang, type Project, type ProjectImage, type Screen } from './model';
 
 export interface Settings {
   lang: Lang; theme: 'light' | 'dark' | 'system'; folder: string; showGrid: boolean; snap: boolean; gridSize: number; autosave: boolean;
@@ -13,7 +13,7 @@ export interface Settings {
   recents: { path: string; name: string }[];
 }
 export type Mode = 'edit' | 'flow' | 'style' | 'play';
-type Modal = null | 'new' | 'settings' | 'project' | 'export' | 'unsaved' | 'conflict';
+type Modal = null | 'new' | 'load' | 'quick' | 'promote' | 'settings' | 'project' | 'export' | 'unsaved' | 'conflict';
 interface State {
   ready: boolean; fonts: Font[]; /** muda quando arquivos voltam para as pastas de imagens */ inspRev: number; settings: Settings; modal: Modal; toast: { text: string; error?: boolean; n: number } | null;
   project: Project | null; path: string; mtime: number | null; dirty: boolean;
@@ -64,12 +64,12 @@ const remember = (path: string, name: string) =>
 function enter(project: Project, path: string, mtime: number) {
   lastKey = '';
   set({ project, path, mtime, dirty: false, past: [], future: [], selection: [], screenId: project.startScreenId, mode: 'edit', modal: null });
-  remember(path, project.name);
+  if (!project.quick) remember(path, project.name);
 }
-export async function createProject(name: string, format: Format, description: string, folder: string) {
+export async function createProject(name: string, format: Format, description: string) {
   try {
     const p = makeProject(name, format, description, get().settings.lang, get().settings.defaultFont);
-    const r = await backend.create(folder, name, JSON.stringify(p, null, 2));
+    const r = await backend.create(get().settings.folder, name, JSON.stringify(p, null, 2));
     enter(p, r.path, r.mtime);
   } catch (e) { fail('errCreate', e); }
 }
@@ -79,6 +79,37 @@ export async function openProject(path: string) {
     let raw; try { raw = JSON.parse(r.json); } catch { throw new Error('INVALID'); }
     enter(normalizeProject(raw, get().settings.lang), r.path, r.mtime);
   } catch (e) { fail('errOpen', e); }
+}
+
+/** O rascunho rápido fica guardado na pasta de projetos: fechar o app não perde nada. */
+const quickPath = () => `${get().settings.folder}\\_rapido`;
+const readQuick = async () => { const r = await backend.read(quickPath()); return { r, p: { ...normalizeProject(JSON.parse(r.json), get().settings.lang), quick: true as const } }; };
+export async function openQuick() {
+  const old = await readQuick().catch(() => null);
+  if (!old) return startQuick();
+  const s = old.p.screens[0], used = s.components.length || s.description || old.p.description || old.p.instructions || old.p.style.notes || old.p.inspirations.length || old.p.assets.length;
+  if (used) set({ modal: 'quick' }); else enter(old.p, old.r.path, old.r.mtime);
+}
+export async function continueQuick() {
+  try { const { r, p } = await readQuick(); enter(p, r.path, r.mtime); } catch (e) { fail('errOpen', e); }
+}
+export async function startQuick() {
+  try { const p = makeQuick(get().settings.lang, get().settings.defaultFont), r = await backend.startQuick(get().settings.folder, JSON.stringify(p, null, 2)); enter(p, r.path, r.mtime); } catch (e) { fail('errCreate', e); }
+}
+/** Transforma o rascunho rápido aberto em um projeto normal. Entra na fila para não cruzar com um salvamento. */
+export function promoteQuick(name: string): Promise<boolean> {
+  const upgrade = (p: Project): Project => { const { quick: _, ...rest } = p; return { ...rest, name }; };
+  queue = queue.then(async () => {
+    const { project, path } = get();
+    if (!project?.quick) return true;
+    try {
+      const r = await backend.promoteQuick(path, name, JSON.stringify(upgrade(project), null, 2));
+      set((s) => ({ project: upgrade(s.project!), path: r.path, mtime: r.mtime, dirty: s.project !== project, past: [], future: [], modal: null }));
+      remember(r.path, name);
+      return true;
+    } catch (e) { fail('errSave', e); return false; }
+  });
+  return queue;
 }
 
 // Salvamentos em fila: nunca dois ao mesmo tempo, senão o segundo pareceria um conflito.

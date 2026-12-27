@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppWindow, Check, Copy, FolderOpen, FolderOutput, Globe, Monitor, Palette, Plus, X, Smartphone, TriangleAlert } from 'lucide-react';
-import { backend } from './backend';
+import { backend, type Listed } from './backend';
 import { FontField } from './FontField';
 import { exportProject } from './exporter';
-import { errText, t } from './i18n';
-import type { Format, Lang } from './model';
+import { errText, lang as uiLang, t } from './i18n';
+import { SIZES, type Format, type Lang } from './model';
 import { buildPrompt, warnings } from './prompt';
-import { createProject, edit, importFonts, openProject, removeFont, resolveLeave, save, setSettings, showScreen, toast, useStore, type Settings } from './store';
+import { continueQuick, createProject, promoteQuick, startQuick, edit, importFonts, openProject, removeFont, resolveLeave, save, setSettings, showScreen, toast, useStore, type Settings } from './store';
 
 const close = () => useStore.setState({ modal: null });
 function Modal({ title, children, small, locked }: { title: string; children: ReactNode; small?: boolean; locked?: boolean }) {
@@ -15,23 +15,55 @@ function Modal({ title, children, small, locked }: { title: string; children: Re
 }
 export function Dialogs() {
   const m = useStore((s) => s.modal);
-  return m === 'new' ? <NewProject /> : m === 'settings' ? <SettingsDialog /> : m === 'project' ? <ProjectDialog /> : m === 'export' ? <ExportDialog /> : m === 'unsaved' ? <Unsaved /> : m === 'conflict' ? <Conflict /> : null;
+  return m === 'new' ? <NewProject /> : m === 'load' ? <LoadProject /> : m === 'quick' ? <QuickAsk /> : m === 'promote' ? <Promote /> : m === 'settings' ? <SettingsDialog /> : m === 'project' ? <ProjectDialog /> : m === 'export' ? <ExportDialog /> : m === 'unsaved' ? <Unsaved /> : m === 'conflict' ? <Conflict /> : null;
 }
 function FolderField({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   return <div className="field"><span>{label}</span><div className="opt"><input value={value} readOnly title={value} /><button className="btn" onClick={async () => { const f = await backend.pickFolder(value); if (f) onChange(f); }}>{t('choose')}</button></div></div>;
 }
 function NewProject() {
   const [name, setName] = useState(''), [format, setFormat] = useState<Format>('desktop'), [desc, setDesc] = useState('');
-  const [folder, setFolder] = useState(useStore.getState().settings.folder), [busy, setBusy] = useState(false);
-  const go = async () => { if (!name.trim() || !folder || busy) return; setBusy(true); await createProject(name.trim(), format, desc, folder); setBusy(false); };
+  const folder = useStore((s) => s.settings.folder), [busy, setBusy] = useState(false);
+  const go = async () => { if (!name.trim() || !folder || busy) return; setBusy(true); await createProject(name.trim(), format, desc); setBusy(false); };
   return <Modal title={t('newProject')}>
     <label><span>{t('name')}</span><input id="new-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} /></label>
-    <div className="field"><span>{t('format')}</span><div className="formats">{([['desktop', Monitor], ['web', Globe], ['mobile', Smartphone]] as const).map(([f, Ico]) => <button key={f} className={format === f ? 'on' : ''} onClick={() => setFormat(f)}><Ico size={22} />{t(f)}</button>)}</div></div>
+    <div className="field"><span>{t('format')}</span><div className="formats">{FORMATS.map(([f, Ico]) => <button key={f} className={format === f ? 'on' : ''} onClick={() => setFormat(f)}><Ico size={22} />{t(f)}</button>)}</div></div>
     <label><span>{t('projectDesc')}</span><textarea rows={4} placeholder={t('projectDescHint')} value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
-    <FolderField label={t('folder')} value={folder} onChange={setFolder} />
     <footer><button className="btn" onClick={close}>{t('cancel')}</button><button className="btn primary" disabled={!name.trim() || !folder || busy} onClick={go}>{t('create')}</button></footer>
   </Modal>;
 }
+function LoadProject() {
+  const { folder, recents } = useStore((s) => s.settings), [list, setList] = useState<Listed[] | null>(null), [asking, setAsking] = useState('');
+  const load = () => backend.list(folder).then(setList, (e) => { setList([]); toast(`${t('errList')}: ${errText(e)}`, true); });
+  useEffect(() => { load(); }, [folder]);
+  const when = new Intl.DateTimeFormat(uiLang() === 'pt' ? 'pt-BR' : 'en', { dateStyle: 'short', timeStyle: 'short' });
+  const erase = async (p: Listed) => {
+    setAsking('');
+    try { await backend.remove(folder, p.folder); setSettings({ recents: recents.filter((r) => r.path !== p.path) }); toast(t('erased')); } catch (e) { toast(`${t('errErase')}: ${errText(e)}`, true); }
+    load();
+  };
+  return <Modal title={t('loadProject')}><small className="where">{folder}</small>
+    {list && (list.length ? <div className="projects"><div className="head"><span>{t('name')}</span><span>{t('modified')}</span></div>
+      {list.map((p) => <div key={p.folder} data-project={p.folder}>{asking === p.folder
+        ? <><p>{t('eraseAsk', { n: p.name })}</p><button className="btn" autoFocus onClick={() => setAsking('')}>{t('cancel')}</button><button className="btn danger" onClick={() => erase(p)}>{t('erase')}</button></>
+        : <><b title={p.path}>{p.name}</b><time>{when.format(p.modified)}</time><button className="btn" onClick={() => openProject(p.path)}>{t('access')}</button><button className="danger" onClick={() => setAsking(p.folder)}>{t('erase')}</button></>}</div>)}</div>
+      : <p className="muted">{t('noProjects')}</p>)}
+    <footer><button className="btn" onClick={close}>{t('close')}</button></footer></Modal>;
+}
+function QuickAsk() {
+  return <Modal small title={t('quickAsk')}><p>{t('quickAskText')}</p><footer><button className="btn" onClick={close}>{t('cancel')}</button><button className="btn" onClick={startQuick}>{t('quickNew')}</button><button className="btn primary" autoFocus onClick={continueQuick}>{t('quickContinue')}</button></footer></Modal>;
+}
+function Promote() {
+  const [name, setName] = useState(''), go = () => { if (name.trim()) promoteQuick(name.trim()); };
+  return <Modal small title={t('promote')}><p className="muted">{t('promoteText')}</p><label><span>{t('name')}</span><input id="promote-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} /></label>
+    <footer><button className="btn" onClick={close}>{t('cancel')}</button><button className="btn primary" disabled={!name.trim()} onClick={go}>{t('save')}</button></footer></Modal>;
+}
+/** Escolha de formato do rascunho rápido: troca também o tamanho da tela. */
+export function QuickFormat() {
+  const p = useStore((s) => s.project)!;
+  const pick = (format: Format) => edit((q) => ({ ...q, format, screens: q.screens.map((s) => ({ ...s, width: SIZES[format].screen[0], height: SIZES[format].screen[1] })) }));
+  return <div className="field"><span>{t('format')}</span><div className="formats">{FORMATS.map(([f, Ico]) => <button key={f} className={p.format === f ? 'on' : ''} onClick={() => pick(f)}><Ico size={18} />{t(f)}</button>)}</div></div>;
+}
+const FORMATS = [['desktop', Monitor], ['web', Globe], ['mobile', Smartphone]] as const;
 function SettingsDialog() {
   const s = useStore((x) => x.settings);
   const check = (k: 'showGrid' | 'snap' | 'autosave') => <label className="check"><input type="checkbox" checked={s[k]} onChange={(e) => setSettings({ [k]: e.target.checked })} />{t(k)}</label>;

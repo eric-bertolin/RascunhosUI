@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { FilePlus2, FolderOpen, House, MonitorPlay, Palette, PencilRuler, Redo2, Save, Settings, SlidersHorizontal, Sparkles, Undo2, Workflow, X } from 'lucide-react';
+import { FilePlus2, FolderOpen, House, MonitorPlay, Palette, PencilRuler, Redo2, Save, Settings, SlidersHorizontal, Sparkles, SquarePen, Undo2, Workflow, X } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { backend, native } from './backend';
+import { native } from './backend';
 import { Dialogs } from './Dialogs';
 import { Editor } from './Editor';
 import { Flow } from './Flow';
@@ -10,9 +10,9 @@ import { StylePanel } from './StylePanel';
 import { Play } from './Play';
 import { t } from './i18n';
 import { withContents } from './model';
-import { copy, currentScreen, cut, duplicate, goHome, init, leave, openProject, paste, patchMany, redo, remove, reorder, save, select, setGroup, setSettings, undo, useStore, type Mode } from './store';
+import { copy, currentScreen, cut, duplicate, goHome, init, leave, openProject, openQuick, paste, patchMany, redo, remove, reorder, save, select, setGroup, setSettings, undo, useStore, type Mode } from './store';
 
-const setModal = (modal: 'new' | 'settings' | 'project' | 'export') => useStore.setState({ modal });
+const setModal = (modal: 'new' | 'load' | 'promote' | 'settings' | 'project' | 'export') => useStore.setState({ modal });
 function onKey(e: KeyboardEvent) {
   const s = useStore.getState();
   if (!s.project) return;
@@ -63,9 +63,9 @@ export function App() {
         <button title={t('menu')} onClick={goHome}><House size={17} /></button><b className="pname">{project.name}</b>
         <button title={t('undo')} disabled={!past.length} onClick={undo}><Undo2 size={17} /></button><button title={t('redo')} disabled={!future.length} onClick={redo}><Redo2 size={17} /></button>
         <button title={t('saveKey')} disabled={!dirty} onClick={() => save()}><Save size={17} /></button><small>{t(dirty ? 'unsaved' : 'saved')}</small>
-        <nav>{modes.map(([m, Ico, k]) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => useStore.setState({ mode: m })}><Ico size={16} />{t(k)}</button>)}</nav>
+        <nav>{modes.filter(([m]) => !project.quick || m === 'edit' || m === 'style').map(([m, Ico, k]) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => useStore.setState({ mode: m })}><Ico size={16} />{t(k)}</button>)}</nav>
         <span className="grow" />
-        <button onClick={() => setModal('project')}><SlidersHorizontal size={16} />{t('project')}</button><button title={t('settings')} onClick={() => setModal('settings')}><Settings size={17} /></button>
+        {project.quick ? <button onClick={() => setModal('promote')}><FilePlus2 size={16} />{t('promote')}</button> : <button onClick={() => setModal('project')}><SlidersHorizontal size={16} />{t('project')}</button>}<button title={t('settings')} onClick={() => setModal('settings')}><Settings size={17} /></button>
         <button className="btn primary" onClick={() => setModal('export')}><Sparkles size={16} />{t('buildPrompt')}</button>
       </header>
       {mode === 'edit' ? <Editor /> : mode === 'flow' ? <Flow /> : mode === 'style' ? <StylePanel /> : <Play />}
@@ -75,11 +75,10 @@ export function App() {
   </div>;
 }
 function Home() {
-  const { recents, folder } = useStore((s) => s.settings);
-  const load = async () => { const f = await backend.pickProject(folder); if (f) openProject(f); };
+  const recents = useStore((s) => s.settings.recents);
   return <main className="home"><div>
     <h1>RascunhosUI</h1><p>{t('tagline')}</p>
-    <div className="choices"><button className="primary" onClick={() => setModal('new')}><FilePlus2 size={26} />{t('newProject')}</button><button onClick={load}><FolderOpen size={26} />{t('loadProject')}</button><button onClick={() => setModal('settings')}><Settings size={26} />{t('settings')}</button></div>
+    <div className="choices"><button id="quick" title={t('quickHint')} onClick={openQuick}><SquarePen size={26} />{t('quick')}</button><button className="primary" onClick={() => setModal('new')}><FilePlus2 size={26} />{t('newProject')}</button><button onClick={() => setModal('load')}><FolderOpen size={26} />{t('loadProject')}</button><button onClick={() => setModal('settings')}><Settings size={26} />{t('settings')}</button></div>
     <h3>{t('recent')}</h3>
     {recents.length ? <ul>{recents.map((r) => <li key={r.path}><button onClick={() => openProject(r.path)}><b>{r.name}</b><small>{r.path}</small></button><button title={t('removeRecent')} onClick={() => setSettings({ recents: recents.filter((x) => x.path !== r.path) })}><X size={15} /></button></li>)}</ul> : <p className="muted">{t('noRecent')}</p>}
   </div></main>;

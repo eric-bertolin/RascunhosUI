@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { describeFont } from './fonts';
-import { autoLayout, contrast, flatten, makeComp, makeProject, makeScreen, normalizeProject, outline, parentOf, slugify, withContents, type Project } from './model';
+import { autoLayout, contrast, makeQuick, flatten, makeComp, makeProject, makeScreen, normalizeProject, outline, parentOf, slugify, withContents, type Project } from './model';
 import { buildPrompt, describePos, warnings } from './prompt';
 
 function sample(): Project {
@@ -98,6 +98,15 @@ describe('estilo', () => {
     for (const x of ['### Imagens autorais', '![logo.svg](<autorais/logo.svg>)', '**Uso:** Será o ícone do app', 'sem redesenhar', '`b.png`: imagem autoral sem dizer onde usar']) expect(md).toContain(x);
     expect(md).not.toContain('### Inspirações');
     expect(buildPrompt(p, 'en', false)).toContain('Actually use these images');
+  });
+  it('rascunho rápido vira um prompt de uma tela só', () => {
+    const p = normalizeProject(JSON.parse(JSON.stringify(makeQuick('pt'))), 'pt');
+    expect(p.quick).toBe(true);
+    const md = buildPrompt(p, 'pt');
+    expect(md).toContain('# Rascunho de tela: Tela');
+    expect(md).toContain('uma única tela');
+    expect(md).not.toMatch(/mermaid|Fluxo de navegação|tela inicial|Tela inicial/);
+    expect(buildPrompt(sample(), 'pt')).toMatch(/Fluxo de navegação[\s\S]*mermaid[\s\S]*## Telas/);
   });
   it('mede contraste e lê nomes de fontes', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21);

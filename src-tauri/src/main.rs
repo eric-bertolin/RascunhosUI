@@ -144,17 +144,119 @@ fn default_dir(app: AppHandle) -> Res<String> {
     Ok(app.path().document_dir().map_err(err)?.join("RascunhosUI").to_string_lossy().into_owned())
 }
 
+/// Pasta do rascunho rápido, dentro da pasta de projetos. Não aparece na lista.
+const QUICK: &str = "_rapido";
+
+#[derive(Serialize)]
+struct Listed {
+    folder: String,
+    path: String,
+    name: String,
+    modified: f64,
+}
+
+/// Projetos da pasta fixa, do mais recente para o mais antigo.
 #[tauri::command]
-fn create_project(parent: String, name: String, json: String) -> Res<Loaded> {
-    let base = folder_name(&name);
+fn list_projects(parent: String) -> Res<Vec<Listed>> {
     let parent = PathBuf::from(parent);
-    fs::create_dir_all(&parent).map_err(err)?;
+    if !parent.exists() {
+        return Ok(vec![]);
+    }
+    let mut out: Vec<Listed> = fs::read_dir(&parent)
+        .map_err(err)?
+        .flatten()
+        .filter_map(|e| {
+            let folder = e.file_name().into_string().ok().filter(|n| n != QUICK)?;
+            let file = e.path().join(PROJECT_FILE);
+            let modified = mtime(&file).ok()?;
+            // Arquivo ilegível também entra na lista, com o nome da pasta: sumir com ele seria pior.
+            let json: Option<serde_json::Value> = fs::read_to_string(&file).ok().and_then(|s| serde_json::from_str(&s).ok());
+            let name = json.as_ref().and_then(|v| v["name"].as_str()).filter(|s| !s.trim().is_empty()).unwrap_or(&folder).to_string();
+            Some(Listed { path: e.path().to_string_lossy().into_owned(), folder, name, modified })
+        })
+        .collect();
+    out.sort_by(|a, b| b.modified.total_cmp(&a.modified));
+    Ok(out)
+}
+
+/// Só aceita uma pasta de projeto que esteja diretamente dentro da pasta fixa.
+fn project_dir(parent: &str, folder: &str) -> Res<PathBuf> {
+    let dir = PathBuf::from(parent).join(folder);
+    if !plain_file(folder) || !dir.join(PROJECT_FILE).is_file() {
+        return Err("not a project folder".into());
+    }
+    Ok(dir)
+}
+
+/// Manda para a Lixeira do Windows.
+fn recycle(dir: &Path) -> Res<()> {
+    use windows_sys::Win32::UI::Shell::{SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW};
+    let full = std::path::absolute(dir).map_err(err)?;
+    let from: Vec<u16> = std::os::windows::ffi::OsStrExt::encode_wide(full.as_os_str()).chain([0, 0]).collect();
+    // SAFETY: a estrutura aceita zeros; `from` termina em dois nulos e vive até o fim da chamada.
+    let (code, aborted) = unsafe {
+        let mut op: SHFILEOPSTRUCTW = std::mem::zeroed();
+        op.wFunc = FO_DELETE;
+        op.pFrom = from.as_ptr();
+        op.fFlags = (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT | FOF_WANTNUKEWARNING) as u16;
+        (SHFileOperationW(&mut op), op.fAnyOperationsAborted != 0)
+    };
+    if code != 0 || aborted || dir.exists() {
+        return Err(format!("SHFileOperation {code}"));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn delete_project(parent: String, folder: String) -> Res<()> {
+    recycle(&project_dir(&parent, &folder)?)
+}
+
+/// Começa um rascunho rápido do zero; o anterior, se houver, vai para a Lixeira.
+#[tauri::command]
+fn start_quick(parent: String, json: String) -> Res<Loaded> {
+    let dir = PathBuf::from(&parent).join(QUICK);
+    if dir.join(PROJECT_FILE).exists() {
+        recycle(&dir)?;
+    }
+    fs::create_dir_all(&dir).map_err(err)?;
+    let file = dir.join(PROJECT_FILE);
+    write_atomic(&file, json.as_bytes())?;
+    Ok(Loaded { path: dir.to_string_lossy().into_owned(), mtime: mtime(&file)?, json })
+}
+
+/// Transforma o rascunho rápido em projeto: renomeia a pasta, com imagens e tudo.
+#[tauri::command]
+fn promote_quick(path: String, name: String, json: String) -> Res<Loaded> {
+    let from = PathBuf::from(path);
+    if from.file_name().is_none_or(|n| n != QUICK) || !from.join(PROJECT_FILE).is_file() {
+        return Err("not a quick draft".into());
+    }
+    let parent = from.parent().ok_or("invalid path")?;
+    let dir = free_dir(parent, &name);
+    fs::rename(&from, &dir).map_err(err)?;
+    let file = dir.join(PROJECT_FILE);
+    write_atomic(&file, json.as_bytes())?;
+    Ok(Loaded { path: dir.to_string_lossy().into_owned(), mtime: mtime(&file)?, json })
+}
+
+/// Pasta livre para o nome: "App", "App (2)"...
+fn free_dir(parent: &Path, name: &str) -> PathBuf {
+    let base = folder_name(name);
     let mut dir = parent.join(&base);
     let mut n = 2;
-    while dir.exists() {
+    while dir.exists() || dir.file_name().is_some_and(|f| f == QUICK) {
         dir = parent.join(format!("{base} ({n})"));
         n += 1;
     }
+    dir
+}
+
+#[tauri::command]
+fn create_project(parent: String, name: String, json: String) -> Res<Loaded> {
+    let parent = PathBuf::from(parent);
+    fs::create_dir_all(&parent).map_err(err)?;
+    let dir = free_dir(&parent, &name);
     fs::create_dir(&dir).map_err(err)?;
     let file = dir.join(PROJECT_FILE);
     write_atomic(&file, json.as_bytes())?;
@@ -321,6 +423,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             load_settings, save_settings, default_dir, create_project, read_project, save_project, export_project, open_folder,
+            list_projects, delete_project, start_quick, promote_quick,
             sync_images, add_image, read_image, remove_image, list_fonts, add_font, read_font, remove_font
         ])
         .run(tauri::generate_context!())
@@ -357,6 +460,30 @@ mod tests {
         assert_eq!(read_project(a.path.clone()).unwrap().json, "{\"a\":1}");
         assert_eq!(save_project(a.path.clone(), "x".into(), Some(m - 5.0)).unwrap_err(), "CONFLICT");
         assert!(save_project(a.path, "x".into(), None).is_ok());
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn lists_and_promotes() {
+        let d = temp("list");
+        let parent = d.to_string_lossy().into_owned();
+        assert!(list_projects(d.join("nada").to_string_lossy().into_owned()).unwrap().is_empty());
+        create_project(parent.clone(), "App".into(), "{\"name\":\"Meu app\"}".into()).unwrap();
+        create_project(parent.clone(), "Quebrado".into(), "{".into()).unwrap();
+        fs::create_dir(d.join("outra coisa")).unwrap();
+        let q = start_quick(parent.clone(), "{}".into()).unwrap();
+        let mut names: Vec<String> = list_projects(parent.clone()).unwrap().into_iter().map(|p| p.name).collect();
+        names.sort();
+        assert_eq!(names, ["Meu app", "Quebrado"]);
+        fs::create_dir(d.join("_rapido/autorais")).unwrap();
+        let p = promote_quick(q.path.clone(), "App".into(), "{\"name\":\"App\"}".into()).unwrap();
+        assert!(p.path.ends_with("App (2)") && Path::new(&p.path).join("autorais").exists() && !Path::new(&q.path).exists());
+        assert!(promote_quick(p.path, "x".into(), "{}".into()).is_err());
+        // Apagar nunca aceita algo que não seja uma pasta de projeto direta.
+        for bad in ["outra coisa", "..", "", ".", "App\\..", "nada"] {
+            assert!(delete_project(parent.clone(), bad.into()).is_err(), "{bad}");
+        }
+        assert_ne!(free_dir(&d, "_rapido").file_name().unwrap(), "_rapido");
         fs::remove_dir_all(d).unwrap();
     }
 
