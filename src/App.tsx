@@ -78,7 +78,7 @@ function Home() {
   const recents = useStore((s) => s.settings.recents);
   return <main className="home"><div>
     <h1>RascunhosUI</h1><p>{t('tagline')}</p>
-    <div className="choices"><button id="quick" title={t('quickHint')} onClick={openQuick}><SquarePen size={26} />{t('quick')}</button><button className="primary" onClick={() => setModal('new')}><FilePlus2 size={26} />{t('newProject')}</button><button onClick={() => setModal('load')}><FolderOpen size={26} />{t('loadProject')}</button><button onClick={() => setModal('settings')}><Settings size={26} />{t('settings')}</button></div>
+    <div className="choices"><button className="primary" onClick={() => setModal('new')}><FilePlus2 size={26} />{t('newProject')}</button><button onClick={() => setModal('load')}><FolderOpen size={26} />{t('loadProject')}</button><button id="quick" title={t('quickHint')} onClick={openQuick}><SquarePen size={26} />{t('quick')}</button><button onClick={() => setModal('settings')}><Settings size={26} />{t('settings')}</button></div>
     <h3>{t('recent')}</h3>
     {recents.length ? <ul>{recents.map((r) => <li key={r.path}><button onClick={() => openProject(r.path)}><b>{r.name}</b><small>{r.path}</small></button><button title={t('removeRecent')} onClick={() => setSettings({ recents: recents.filter((x) => x.path !== r.path) })}><X size={15} /></button></li>)}</ul> : <p className="muted">{t('noRecent')}</p>}
   </div></main>;
